@@ -5,7 +5,9 @@
 -- 版本 3（2026-12-16）：
 --   ・車數上限：把已刪除的車復原時也檢查（原本復原不算新增，可以超過上限）；同時建車不會一起超過。
 --   ・照片張數：上傳照片檔時檢查，每筆紀錄只能上傳前 N 張（免費 1、入門與進階 3，看車主的方案）；
---     愛車照片 1 張、車主手冊每台車前 10 份。超過的照片只留在手機、不上傳。紀錄本身照常同步。
+--     愛車照片 1 張。超過的照片只留在手機、不上傳。紀錄本身照常同步。
+-- 版本 4（2026-12-16）：App 拿掉車主手冊功能，照片空間不再收手冊（PDF 和手冊檔都會被拒絕）。
+--   已經傳上去的手冊檔，由 App 下次同步時自己刪掉。
 
 do $$
 declare n int;
@@ -232,11 +234,11 @@ end $$;
 
 -- ========== 6. 照片空間（私人，路徑第一層是車輛編號） ==========
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('photos', 'photos', false, 20971520, array['image/jpeg','image/png','image/webp','application/pdf'])
+values ('photos', 'photos', false, 20971520, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 -- 能不能上傳這個照片檔（路徑：<車輛編號>/<檔案編號>）。
--- 檔案必須是這台車資料裡用到的：愛車照片、車主手冊前 10 份、或某筆紀錄的前 N 張照片
+-- 檔案必須是這台車資料裡用到的：愛車照片、或某筆紀錄的前 N 張照片
 -- （N 看車主的方案：免費 1、入門與進階 3）。App 先同步紀錄再傳照片，所以傳照片時紀錄已經在雲端。
 create or replace function public.photo_upload_ok(obj text) returns boolean
 language plpgsql stable security definer set search_path = public as $$
@@ -250,9 +252,6 @@ begin
   select data, owner_id into d, o from vehicles where id = v and deleted_at is null;
   if d is null then return false; end if;
   if d->>'photo' = f then return true; end if;                                   -- 愛車照片
-  if jsonb_typeof(d->'docs') = 'array' and exists (                               -- 車主手冊
-       select 1 from jsonb_array_elements(d->'docs') with ordinality e(x, i)
-       where e.i <= 10 and e.x->>'id' = f) then return true; end if;
   lim := case public.effective_plan(o) when 'free' then 1 else 3 end;
   return exists (
     select 1
