@@ -467,8 +467,9 @@ html,body{background:color-mix(in srgb,var(--blue) 7%,var(--bg))}
 .sh button,.sh > span{color:var(--blue-text)}
 
 /* ---------- 15. v24: spending mix, fuel grade tokens, form polish ---------- */
-:root{--fuel-98:#1F7D37;--fuel-95:#8A6A00;--fuel-92:#8E3FB0;--fuel-diesel:#0A5FBF}
-.ftag.f-98{background:var(--fuel-98)}.ftag.f-95{background:var(--fuel-95)}.ftag.f-92{background:var(--fuel-92)}.ftag.f-diesel{background:var(--fuel-diesel)}
+/* 油品標籤用中油加油槍的顏色：98 綠、95 黃、92 紅；柴油藍 */
+:root{--fuel-98:#1E8E3E;--fuel-95:#F2C200;--fuel-92:#D2352B;--fuel-diesel:#0A5FBF}
+.ftag.f-98{background:var(--fuel-98)}.ftag.f-95{background:var(--fuel-95);color:#3A2E00}.ftag.f-92{background:var(--fuel-92)}.ftag.f-diesel{background:var(--fuel-diesel)}
 .mix{padding-top:var(--sp-4)}
 .mixbar{display:flex;gap:2px;height:14px;margin:0 var(--sp-4) var(--sp-2);border-radius:var(--r-pill);overflow:hidden;background:var(--fill)}
 .mixbar i{display:block;height:100%}
@@ -540,7 +541,7 @@ button.cell.rem .chev{align-self:center}
 .pc.mcell small{flex:none}
 .pc.mcell input{flex:1;padding-right:2.6em;font-size:var(--fs-title3);font-weight:var(--fw-semibold)}
 .pc.mcell em{bottom:auto;top:50%;transform:translateY(-50%)}
-.chkrow{display:flex;gap:var(--sp-6);padding:0 var(--sp-4)}
+.chkrow{display:flex;justify-content:space-between;gap:var(--sp-6);padding:0 var(--sp-4)}
 .chkrow .pc.chk{padding:0;min-height:var(--hit);flex:none;border:0!important}
 .ptag{display:inline-block;margin-left:var(--sp-1);padding:1px 6px;border-radius:var(--r-pill);font-size:var(--fs-caption2);font-weight:var(--fw-semibold);line-height:1.4;color:var(--blue-text);background:var(--tint-soft);vertical-align:1px}
 @media (prefers-reduced-motion: reduce){
@@ -1694,8 +1695,11 @@ function tileHTML(label,r,g){
   return `<div class="tile ${k}"><div class="tile-h">${head(k)}<small>${label}${d<0?'逾期':d<30?'快到期':''}</small></div><b class="num ${k}">${Math.abs(d)}<i>天</i></b></div>`;
 }
 /* last fills as a small trend line on the hero; empty string when fewer than 3 */
+/* 儀表板只看最近 10 次實測的油耗 */
+function recentFills(calc,n=10){return Object.values(calc.byStart).filter(p=>!p.est&&p.kmpl).sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate))).slice(-n)}
+function heroAvg(calc){const r=recentFills(calc),l=r.reduce((s,p)=>s+p.l,0);return l?r.reduce((s,p)=>s+p.km,0)/l:calc.avg}
 function heroSpark(c,calc){
-  const u=un(c),pts=Object.values(calc.byStart).filter(p=>!p.est&&p.kmpl).sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate))).slice(-8).map(p=>u.e(p.kmpl));
+  const u=un(c),pts=recentFills(calc).map(p=>u.e(p.kmpl));
   if(pts.length<3)return '';
   const W=120,H=34,lo=Math.min(...pts),hi=Math.max(...pts),sp=hi-lo||1;
   const x=i=>2+i*(W-4)/(pts.length-1),y=v=>H-4-(v-lo)/sp*(H-8);
@@ -1717,8 +1721,8 @@ function renderHome(){
       ${c.photo?'':`<button class="hero-add" data-act="carPhoto">${svg('camera')}<span>加入照片</span></button>`}
     </div>
     <div class="hero-row">
-      <div class="odo"><button class="odo-edit" data-act="newOdo">里程數 ${svg('pencil')}</button><b class="num">${int(un(c).d(meter))}<i>${un(c).dU}</i></b></div>
-      <div class="econ"><small>${un(c).avgN}</small><b class="num">${calc.avg?un(c).e(calc.avg).toFixed(1):'—'}<i>${un(c).eU}</i></b>${heroSpark(c,calc)}</div>
+      <div class="odo"><span class="odo-edit">里程數</span><b class="num">${int(un(c).d(meter))}<i>${un(c).dU}</i></b></div>
+      <div class="econ"><small>${un(c).avgN}</small><b class="num">${heroAvg(calc)?un(c).e(heroAvg(calc)).toFixed(1):'—'}<i>${un(c).eU}</i></b>${heroSpark(c,calc)}</div>
     </div>
     <div class="hero-meta num">${[swapped?['總里程',fD(odo,c)]:null,daily?['每天約',fD(daily,c)]:null,['本月花費',ms.fuel+ms.maint+ms.exp?money(ms.fuel+ms.maint+ms.exp):'尚無紀錄']].filter(Boolean).map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div>
   </section>
