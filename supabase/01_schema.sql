@@ -2,6 +2,10 @@
 -- 用法：Supabase 左邊選單 SQL Editor → New query → 整段貼上 → Run。可以重複執行。
 -- 版本 2（2026-11-19）：編號改用文字（配合車帳本現有資料）。
 --   如果跑過版本 1、而且雲端還沒有任何車，會先清掉舊表重建；已經有車就不動。
+-- 版本 3（2026-12-16）：
+--   ・車數上限：把已刪除的車復原時也檢查（原本復原不算新增，可以超過上限）；同時建車不會一起超過。
+--   ・照片張數：上傳照片檔時檢查，每筆紀錄只能上傳前 N 張（免費 1、入門與進階 3，看車主的方案）；
+--     愛車照片 1 張、車主手冊每台車前 10 份。超過的照片只留在手機、不上傳。紀錄本身照常同步。
 
 do $$
 declare n int;
@@ -71,22 +75,35 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from vehicle_members where vehicle_id = v and user_id = auth.uid() and role = 'owner');
 $$;
 
+-- 目前有效的方案（過期就是免費）
+create or replace function public.effective_plan(u uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select case when plan_until is null or plan_until > now() then plan end
+                   from profiles where id = u), 'free');
+$$;
+
+-- 檢查車數：u 這個人除了 skip 這台以外，還沒刪除的車是否已達上限
+create or replace function public.check_vehicle_limit(u uuid, skip text) returns void
+language plpgsql security definer set search_path = public as $$
+declare lim int; n int;
+begin
+  lim := case public.effective_plan(u) when 'free' then 3 when 'starter' then 5 else null end;
+  if lim is null then return; end if;
+  perform pg_advisory_xact_lock(hashtext('vehicle_limit:' || u::text));   -- 同一個人同時建車要排隊，避免一起超過
+  select count(*) into n from vehicles where owner_id = u and deleted_at is null and id <> skip;
+  if n >= lim then
+    raise exception 'VEHICLE_LIMIT:%', lim using hint = '目前方案的車輛數已滿';
+  end if;
+end $$;
+
 -- 建車時：檢查方案車數，並自動把建立的人設成車主
 create or replace function public.vehicle_before_insert() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare lim int; n int; p text;
 begin
-  if exists (select 1 from vehicles where id = new.id) then return new; end if;   -- 已有的車（同步時更新）不算新增
+  -- 已有的車（同步時更新）不算新增；會改走更新，復原已刪除的車在 vehicle_keep_owner 檢查
+  if exists (select 1 from vehicles where id = new.id) then return new; end if;
   new.owner_id := auth.uid();
-  select coalesce(case when plan_until is null or plan_until > now() then plan end, 'free')
-    into p from profiles where id = auth.uid();
-  lim := case coalesce(p, 'free') when 'free' then 3 when 'starter' then 5 else null end;
-  if lim is not null then
-    select count(*) into n from vehicles where owner_id = auth.uid() and deleted_at is null;
-    if n >= lim then
-      raise exception 'VEHICLE_LIMIT:%', lim using hint = '目前方案的車輛數已滿';
-    end if;
-  end if;
+  perform public.check_vehicle_limit(new.owner_id, new.id);
   return new;
 end $$;
 drop trigger if exists vehicles_before_insert on public.vehicles;
@@ -164,10 +181,16 @@ drop trigger if exists profiles_touch on public.profiles;
 create trigger profiles_touch before insert or update on public.profiles
   for each row execute function public.touch_profile();
 
--- 車主不能透過改資料把車變成別人的
+-- 車主不能透過改資料把車變成別人的；把已刪除的車復原時要檢查車數
 create or replace function public.vehicle_keep_owner() returns trigger
-language plpgsql as $$
-begin new.owner_id := old.owner_id; return new; end $$;
+language plpgsql security definer set search_path = public as $$
+begin
+  new.owner_id := old.owner_id;
+  if old.deleted_at is not null and new.deleted_at is null then
+    perform public.check_vehicle_limit(old.owner_id, old.id);
+  end if;
+  return new;
+end $$;
 drop trigger if exists vehicles_keep_owner on public.vehicles;
 create trigger vehicles_keep_owner before update on public.vehicles
   for each row execute function public.vehicle_keep_owner();
@@ -212,6 +235,39 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('photos', 'photos', false, 20971520, array['image/jpeg','image/png','image/webp','application/pdf'])
 on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
+-- 能不能上傳這個照片檔（路徑：<車輛編號>/<檔案編號>）。
+-- 檔案必須是這台車資料裡用到的：愛車照片、車主手冊前 10 份、或某筆紀錄的前 N 張照片
+-- （N 看車主的方案：免費 1、入門與進階 3）。App 先同步紀錄再傳照片，所以傳照片時紀錄已經在雲端。
+create or replace function public.photo_upload_ok(obj text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v text := (storage.foldername(obj))[1];
+  f text := storage.filename(obj);
+  d jsonb; o uuid; lim int;
+begin
+  -- 路徑只能剛好兩層（避免 <車輛>/a/<檔案>、<車輛>/b/<檔案> 重複上傳同一個編號）
+  if v is null or f is null or f = '' or obj <> v || '/' || f or not public.is_member(v) then return false; end if;
+  select data, owner_id into d, o from vehicles where id = v and deleted_at is null;
+  if d is null then return false; end if;
+  if d->>'photo' = f then return true; end if;                                   -- 愛車照片
+  if jsonb_typeof(d->'docs') = 'array' and exists (                               -- 車主手冊
+       select 1 from jsonb_array_elements(d->'docs') with ordinality e(x, i)
+       where e.i <= 10 and e.x->>'id' = f) then return true; end if;
+  lim := case public.effective_plan(o) when 'free' then 1 else 3 end;
+  return exists (
+    select 1
+    from (select data->'photos' p from fuel_logs        where vehicle_id = v and deleted_at is null and data->'photos' ? f
+          union all
+          select data->'photos'   from charge_logs      where vehicle_id = v and deleted_at is null and data->'photos' ? f
+          union all
+          select data->'photos'   from maintenance_logs where vehicle_id = v and deleted_at is null and data->'photos' ? f
+          union all
+          select data->'photos'   from expenses         where vehicle_id = v and deleted_at is null and data->'photos' ? f) r,
+         jsonb_array_elements_text(case when jsonb_typeof(r.p) = 'array' then r.p else '[]'::jsonb end)
+           with ordinality e(x, i)
+    where e.i <= lim and e.x = f);
+end $$;
+
 drop policy if exists "車輛成員看照片" on storage.objects;
 drop policy if exists "車輛成員傳照片" on storage.objects;
 drop policy if exists "車輛成員改照片" on storage.objects;
@@ -219,9 +275,10 @@ drop policy if exists "車輛成員刪照片" on storage.objects;
 create policy "車輛成員看照片" on storage.objects for select to authenticated
   using (bucket_id = 'photos' and public.is_member((storage.foldername(name))[1]));
 create policy "車輛成員傳照片" on storage.objects for insert to authenticated
-  with check (bucket_id = 'photos' and public.is_member((storage.foldername(name))[1]));
+  with check (bucket_id = 'photos' and public.photo_upload_ok(name));
 create policy "車輛成員改照片" on storage.objects for update to authenticated
-  using (bucket_id = 'photos' and public.is_member((storage.foldername(name))[1]));
+  using (bucket_id = 'photos' and public.is_member((storage.foldername(name))[1]))
+  with check (bucket_id = 'photos' and public.photo_upload_ok(name));
 create policy "車輛成員刪照片" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and public.is_member((storage.foldername(name))[1]));
 
@@ -231,7 +288,9 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.profiles, public.vehicles, public.vehicle_members,
   public.fuel_logs, public.charge_logs, public.maintenance_logs, public.expenses, public.odometer_logs, public.photos
   to authenticated;
-grant execute on function public.is_member(text), public.is_owner(text) to authenticated;
+grant execute on function public.is_member(text), public.is_owner(text), public.photo_upload_ok(text) to authenticated;
+-- 方案與車數檢查只給資料庫內部用，不讓 App 直接呼叫（避免查別人的方案）
+revoke execute on function public.effective_plan(uuid), public.check_vehicle_limit(uuid, text) from public, anon, authenticated;
 
 -- 完成。下面這行應該列出 9 張表：
 select table_name from information_schema.tables
