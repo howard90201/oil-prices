@@ -1,0 +1,43 @@
+name: 油價待確認處理
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: '套用（搬進正式資料）或捨棄'
+        type: choice
+        options: [套用, 捨棄]
+        default: 套用
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  apply:
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == '同意套用' || github.event.label.name == '不套用') && contains(github.event.issue.title, '油價待確認'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 套用或捨棄
+        run: |
+          if [ "${{ github.event.label.name }}" = "不套用" ] || [ "${{ github.event.inputs.action }}" = "捨棄" ]; then FLAG=--discard; else FLAG=; fi
+          cd scripts && python3 apply_oil_pending.py ../data/oil_prices.csv $FLAG | tee ../result.txt
+      - name: 儲存
+        run: |
+          git config user.name "oil-price-bot"
+          git config user.email "oil-price-bot@users.noreply.github.com"
+          git add -A data
+          git diff --cached --quiet || { git commit -m "油價待確認處理 $(TZ=Asia/Taipei date +%F)"; git pull --rebase --autostash -q; git push; }
+      - name: 回報並關閉 issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --body "$(cat result.txt)"
+          gh issue close ${{ github.event.issue.number }}

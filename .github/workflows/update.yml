@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   update:
@@ -33,7 +34,7 @@ jobs:
           s = json.load(open('last_run.json', encoding='utf-8'))
           print(f"## 油價更新 {s['run_at']}（台北時間）\n")
           print(f"新增 {s['new_rows']} 筆，資料共 {s['total_rows']} 筆\n")
-          for k, t in (('added', '新增'), ('conflicts', '價格不一致，需核對'), ('failed', '連線失敗'), ('notes', '備註')):
+          for k, t in (('added', '新增'), ('pending', '漲跌 3 元以上，先放待確認、還沒給 App 用'), ('conflicts', '價格不一致，需核對'), ('failed', '連線失敗'), ('notes', '備註')):
               if s[k]:
                   print(f"### {t}")
                   print('\n'.join('- ' + x for x in s[k]) + '\n')
@@ -48,13 +49,34 @@ jobs:
           git config user.name "oil-price-bot"
           git config user.email "oil-price-bot@users.noreply.github.com"
           cp last_run.json data/last_run.json
-          git add data/oil_prices.csv data/last_run.json
+          git add -A data
           if git diff --cached --quiet; then
             echo "價格沒有變動，不需儲存"
           else
             git commit -m "油價更新 $(TZ=Asia/Taipei date +%F)"
             git push
           fi
+
+      - name: 有待確認的油價就開 issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$(python3 -c "import json;print(len(json.load(open('last_run.json',encoding='utf-8')).get('pending',[])))" 2>/dev/null || echo 0)
+          if [ "$N" = "0" ]; then echo "沒有待確認的油價"; exit 0; fi
+          gh label create "油價待確認" --color D93F0B 2>/dev/null || true
+          gh label create "同意套用" --color 1D76DB 2>/dev/null || true
+          gh label create "不套用" --color 6E7781 2>/dev/null || true
+          python3 - <<'PY2' > body.md
+          import json
+          s = json.load(open('last_run.json', encoding='utf-8'))
+          print('這次抓到的油價跟上一次差了 3 元以上，可能是來源抓錯，先放在 data/oil_prices_pending.csv，App 還在用舊價格。\n')
+          print('\n'.join('- ' + x for x in s['pending']) + '\n')
+          print('請到中油、台塑或好市多官網核對：')
+          print('- 價格正確：在這個 issue 加上標籤「同意套用」，會搬進正式資料，App 下次讀取就會用新價格。')
+          print('- 價格錯誤：加上標籤「不套用」，會丟掉這些價格。')
+          PY2
+          gh issue create --title "油價待確認 $(TZ=Asia/Taipei date +%F)（$N 筆）" --label "油價待確認" --body-file body.md
 
       - name: 回報失敗
         if: steps.run.outcome == 'failure'

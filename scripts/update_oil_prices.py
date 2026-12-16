@@ -9,6 +9,9 @@
 
 用法：python3 update_oil_prices.py oil_prices_2010.csv [--days 21]
 執行後印出 JSON 摘要（新增幾筆、待確認、哪些來源失敗）。
+
+單次漲跌 3 元以上的價格不寫進正式資料，先放到 oil_prices_pending.csv（同資料夾），
+App 和資料庫同步都不會讀到；確認後用 apply_oil_pending.py 搬進正式資料。
 """
 import csv, gzip, io, json, sys, uuid, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -17,7 +20,7 @@ TZ = timezone(timedelta(hours=8))
 HEAD = ['品牌', '油品', '每公升價格', '生效時間', '與上次差額', '來源', '狀態']
 ORDER = ['92', '95', '98', '柴油']
 BRANDS = {'中油': 0, '台塑': 1, '好市多': 2}
-BIG_JUMP = 3.0  # 單次漲跌達 3 元以上標「待確認」，但照樣寫入
+BIG_JUMP = 3.0  # 單次漲跌達 3 元以上先放待確認檔，不寫進正式資料
 UA = {'User-Agent': 'Mozilla/5.0 (oil-price-log)'}
 
 MOEAEA = 'https://www2.moeaea.gov.tw/oil111/Gasoline/RetailPrice/load'
@@ -98,10 +101,40 @@ def latest(rows, brand, prod):
     return max(c, key=lambda r: r[3]) if c else None
 
 
-def merge(rows, candidates, source, summary):
-    """candidates: [(品牌, 油品, 價格, 生效時間)]。同品牌油品同一天已有紀錄就比對，不重複寫。"""
+def pending_path(path):
+    return path[:-4] + '_pending.csv' if path.endswith('.csv') else path + '_pending'
+
+
+def read_rows(path):
+    try:
+        rows = [r for r in csv.reader(open(path, encoding='utf-8-sig'))][1:]
+    except FileNotFoundError:
+        return []
+    return [[r[0], r[1], float(r[2]), r[3], r[4], r[5], r[6]] for r in rows if r]
+
+
+def write_rows(path, rows):
+    rows.sort(key=lambda r: (r[3], BRANDS.get(r[0], 9), ORDER.index(r[1]) if r[1] in ORDER else 9))
+    with open(path, 'w', newline='', encoding='utf-8-sig') as f:
+        w = csv.writer(f)
+        w.writerow(HEAD)
+        w.writerows(rows)
+
+
+def put(rows, pend, row, summary, label):
+    """差額太大的放待確認，其餘寫進正式資料。"""
+    if row[6] == '待確認':
+        pend.append(row)
+        summary['pending'].append(label + f'（差 {row[4]:+}）')
+    else:
+        rows.append(row)
+        summary['added'].append(label)
+
+
+def merge(rows, candidates, source, summary, pend):
+    """candidates: [(品牌, 油品, 價格, 生效時間)]。同品牌油品同一天已有紀錄（含待確認）就比對，不重複寫。"""
     for brand, prod, price, ts in sorted(candidates, key=lambda c: c[3]):
-        same_day = [r for r in rows if r[0] == brand and r[1] == prod and r[3][:10] == ts[:10]]
+        same_day = [r for r in rows + pend if r[0] == brand and r[1] == prod and r[3][:10] == ts[:10]]
         if same_day:
             if all(abs(float(r[2]) - price) > 0.001 for r in same_day):
                 summary['conflicts'].append(f'{brand}{prod} {ts[:10]}：資料庫 {same_day[0][2]}，{source} {price}')
@@ -110,30 +143,31 @@ def merge(rows, candidates, source, summary):
         p = max(prev, key=lambda r: r[3]) if prev else None
         diff = round(price - float(p[2]), 1) if p else ''
         status = '待確認' if diff != '' and abs(diff) >= BIG_JUMP else '已確認'
-        rows.append([brand, prod, price, ts, diff, source, status])
-        summary['added'].append(f'{brand}{prod} {ts} {price}' + ('（待確認）' if status == '待確認' else ''))
+        put(rows, pend, [brand, prod, price, ts, diff, source, status], summary, f'{brand}{prod} {ts} {price}')
 
 
-def costco_rows(rows, prices, source, summary, now):
+def costco_rows(rows, prices, source, summary, now, pend):
     """好市多：每次檢查都寫一筆（價格沒變也寫，差額 0），這樣看得出哪天確認過。
     同一天內重複執行：價格相同不再寫；價格不同才多寫一筆。"""
     for prod, price in sorted(prices.items(), key=lambda kv: ORDER.index(kv[0]) if kv[0] in ORDER else 9):
-        last = latest(rows, '好市多', prod)
-        if last and last[3][:10] == now[:10] and abs(float(last[2]) - price) < 0.001:
+        seen = latest(rows + pend, '好市多', prod)
+        if seen and seen[3][:10] == now[:10] and abs(float(seen[2]) - price) < 0.001:
             continue
+        last = latest(rows, '好市多', prod)
         diff = round(price - float(last[2]), 1) if last else ''
         status = '待確認' if diff != '' and abs(diff) >= BIG_JUMP else '已確認'
-        rows.append(['好市多', prod, price, now, diff, source, status])
-        summary['added'].append(f'好市多{prod} {now} {price}' + ('' if diff == '' or diff else '（價格沒變）'))
+        put(rows, pend, ['好市多', prod, price, now, diff, source, status], summary,
+            f'好市多{prod} {now} {price}' + ('' if diff == '' or diff else '（價格沒變）'))
 
 
 def main(path, days=21):
-    rows = [r for r in csv.reader(open(path, encoding='utf-8-sig'))][1:]
-    rows = [[r[0], r[1], float(r[2]), r[3], r[4], r[5], r[6]] for r in rows]
+    rows = read_rows(path)
+    ppath = pending_path(path)
+    pend = read_rows(ppath)
     n0 = len(rows)
     now_dt = datetime.now(TZ)
     now = now_dt.strftime('%Y-%m-%d %H:%M')
-    s = {'run_at': now, 'added': [], 'conflicts': [], 'failed': [], 'notes': []}
+    s = {'run_at': now, 'added': [], 'pending': [], 'conflicts': [], 'failed': [], 'notes': []}
 
     try:
         body, hdr = multipart({'start': (now_dt - timedelta(days=days)).strftime('%Y/%m/%d'),
@@ -141,7 +175,7 @@ def main(path, days=21):
         js = json.loads(http(MOEAEA, body, hdr))
         if js.get('res') != '01':
             raise ValueError(f"res={js.get('res')}")
-        merge(rows, parse_moeaea(js), '能源署油價資訊', s)
+        merge(rows, parse_moeaea(js), '能源署油價資訊', s, pend)
     except Exception as e:
         s['failed'].append(f'能源署：{e}')
 
@@ -149,7 +183,7 @@ def main(path, days=21):
         cpc = parse_cpc(http(CPC))
         if len(cpc) != 4:
             raise ValueError(f'只解析到 {len(cpc)} 種油品')
-        merge(rows, cpc, '中油API', s)
+        merge(rows, cpc, '中油API', s, pend)
     except Exception as e:
         s['failed'].append(f'中油API：{e}')
 
@@ -157,23 +191,22 @@ def main(path, days=21):
         prices = parse_costco(http(COSTCO, headers={'Accept': 'application/json'}))
         if not prices:
             raise ValueError('沒有加油站價格')
-        costco_rows(rows, prices, '好市多官網', s, now)
+        costco_rows(rows, prices, '好市多官網', s, now, pend)
     except Exception as e:
         s['failed'].append(f'好市多官網：{e}')
         try:
             prices = parse_cgp(http(CGP))
             if not prices:
                 raise ValueError('沒有台灣資料')
-            costco_rows(rows, prices, 'Club Gas Prices（好市多官網）', s, now)
+            costco_rows(rows, prices, 'Club Gas Prices（好市多官網）', s, now, pend)
             s['notes'].append('好市多改用 Club Gas Prices 備援')
         except Exception as e2:
             s['failed'].append(f'Club Gas Prices：{e2}')
 
-    rows.sort(key=lambda r: (r[3], BRANDS.get(r[0], 9), ORDER.index(r[1]) if r[1] in ORDER else 9))
-    with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.writer(f)
-        w.writerow(HEAD)
-        w.writerows(rows)
+    write_rows(path, rows)
+    if pend:
+        write_rows(ppath, pend)
+    s['pending_total'] = len(pend)
     s['total_rows'] = len(rows)
     s['new_rows'] = len(rows) - n0
     for b in BRANDS:
