@@ -1,0 +1,26 @@
+name: 車帳本資料庫保持喚醒
+
+# Supabase 免費方案太久沒活動會暫停專案，所以每天查一次資料庫。
+on:
+  schedule:
+    - cron: '41 19 * * *'   # 每天台北時間 03:41
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 查詢資料庫
+        env:
+          URL: https://dmeilckgofrybskyfmmn.supabase.co/rest/v1/vehicles?select=id&limit=1
+          KEY: sb_publishable_7PxhO4hTxGGym83VLjR7Eg_ZtmH8AfL   # 公開金鑰，和網頁版用的相同
+        run: |
+          code=$(curl -sS -m 30 --retry 3 -o body.txt -w '%{http_code}' -H "apikey: $KEY" "$URL")
+          echo "HTTP $code"; cat body.txt; echo
+          # 沒登入不能讀車輛資料，回「42501 權限不足」代表資料庫有收到查詢，算正常。
+          if [ "$code" = "200" ] || grep -q '"42501"' body.txt; then exit 0; fi
+          echo "資料庫沒有正常回應，請到 Supabase 後台看專案是不是暫停了。"
+          exit 1
