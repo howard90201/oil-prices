@@ -1565,7 +1565,7 @@ function nextInspect(c){
 }
 function insAnchor(c){return c.insDue||c.deliveryDate||''}
 function reminders(c=C()){
-  const odo=currentOdo(c),now=today(),out=[],daily=dailyKm(c),lrd=lastRecordDate(c);
+  const odo=currentOdo(c),now=today(),out=[],lrd=lastRecordDate(c);
   const since=lrd?Math.max(0,Math.round((now-lrd)/864e5)):0;
   for(const it of itemsFor(c)){
     let recs=c.maint.filter(m=>(m.items||[]).includes(it.id));
@@ -1598,7 +1598,7 @@ function reminders(c=C()){
     const iv={km:pk.km!=null?pk.km:it.km,mo:pk.mo!=null?pk.mo:it.mo};
     if(!iv.km&&!iv.mo)continue;
     let kmLeft=null,daysLeft=null,predDays=null,used=0;
-    if(iv.km){kmLeft=last.odo+iv.km-odo;used=Math.max(used,(odo-last.odo)/iv.km);if(daily)predDays=Math.round(kmLeft/daily)-since}
+    if(iv.km){kmLeft=last.odo+iv.km-odo;used=Math.max(used,(odo-last.odo)/iv.km)}
     if(iv.mo){const due=addMonths(last.date,iv.mo);daysLeft=Math.round((due-now)/864e5);used=Math.max(used,(now-parse(last.date))/(due-parse(last.date)))}
     const ds=[daysLeft,predDays].filter(x=>x!=null);const effDays=ds.length?Math.min(...ds):null;
     let st='ok';
@@ -1729,7 +1729,7 @@ function renderHome(){
   <div class="tiles">${tileHTML('保險',rem.find(x=>x.it.id==='insurance'),'insurance')}${tileHTML('保養',mt,'wrench')}${tileHTML('驗車',rem.find(x=>x.it.id==='inspect'),'inspect')}</div>
   <section><div class="sh"><h2>保養提醒</h2></div>
     ${mrem.length?`<div class="group icons">${mrem.map(remCell).join('')}</div>
-    <p class="foot">里程或時間先到者為準。${daily?`依最近每天約 ${fD(daily,c)}推估到期日。`:''}點項目可以修改上次保養的內容和週期。</p>`:`<div class="group"><p class="empty">記下第一次保養後，這裡會依里程和時間提醒你。</p></div>`}
+    <p class="foot">里程或時間先到者為準。點項目可以修改上次保養的內容和週期。</p>`:`<div class="group"><p class="empty">記下第一次保養後，這裡會依里程和時間提醒你。</p></div>`}
   </section>
   `;
 }
