@@ -1268,6 +1268,8 @@ const SYNC={
   },
   async push(){
     const m=this.meta(),R=this.rows(),now=new Date().toISOString(),sb=this.sb;
+    // 剛送出的紀錄用到的照片要重傳一次：可能別台裝置刪過這筆，雲端的檔案已經不在
+    m.resend=m.resend||{};const again=(cid,ids)=>(ids||[]).forEach(id=>{const p=cid+'/'+id;if(id&&m.files[p])m.resend[p]=1});
     this.limit=0;
     const blocked=new Set();
     // 車：一台一台送，才知道哪一台超過方案車數
@@ -1275,7 +1277,7 @@ const SYNC={
       const h=hsh(row.data);if(m.base[key]===h)continue;
       const {error}=await sb.from('vehicles').upsert({...row,deleted_at:null},{onConflict:'id'});
       if(error){if(/VEHICLE_LIMIT:(\d+)/.test(error.message)){this.limit=+RegExp.$1;blocked.add(row.id);continue}throw error}
-      m.base[key]=h;
+      m.base[key]=h;again(row.id,[row.data.photo]);
     }
     for(const t of Object.values(SYNC_TBL)){
       const todo=R[t].filter(x=>!blocked.has(x.row.vehicle_id)&&m.base[x.key]!==hsh(x.row.data)&&(m.base['vehicles:'+x.row.vehicle_id]));
@@ -1283,7 +1285,7 @@ const SYNC={
         const part=todo.slice(i,i+200);
         const {error}=await sb.from(t).upsert(part.map(x=>({...x.row,deleted_at:null})),{onConflict:'vehicle_id,id'});
         if(error)throw error;
-        part.forEach(x=>m.base[x.key]=hsh(x.row.data));
+        part.forEach(x=>{m.base[x.key]=hsh(x.row.data);again(x.row.vehicle_id,x.row.data.photos)});
       }
     }
     // 本機刪掉的：雲端標記刪除
@@ -1292,7 +1294,7 @@ const SYNC={
       if(have.has(key))continue;
       const [t,a,b]=key.split(':');
       if(t==='prefs')continue;
-      if(t!=='vehicles'&&m.localOnly[a])continue;
+      if(m.localOnly[a])continue;   // 只留在這台的車：不是刪除
       let q=sb.from(t).update({deleted_at:now});
       q=t==='vehicles'?q.eq('id',a):q.eq('vehicle_id',a).eq('id',b);
       const {error}=await q;if(error)throw error;
@@ -1363,28 +1365,39 @@ const SYNC={
   },
   /* 照片：路徑 <車輛編號>/<檔案編號>
      雲端只收愛車照片、每筆紀錄前 3 張（免費方案前 1 張，資料庫會拒絕其他的；App 依方案只送這幾張）；
-     被拒絕的照片只留在這台裝置，一天後再試一次（可能已升級方案）。 */
+     被拒絕的照片只留在這台裝置，一天後再試一次（可能已升級方案）。
+     m.files 記下已在雲端的檔案（鍵是路徑）；不再有紀錄或車輛用到的，從雲端刪掉。 */
   async files(){
-    const m=this.meta(),bk=this.sb.storage.from('photos'),now=Date.now();m.skip=m.skip||{};
-    // 已移除的車主手冊：刪掉雲端的檔案
-    let q=[];try{q=JSON.parse(localStorage.getItem(DOC_DROP)||'[]')}catch(e){}
-    if(q.length){const {error}=await bk.remove(q);if(!error){q.forEach(p=>{const id=p.split('/')[1];delete m.files[id];delete m.skip[id]});try{localStorage.removeItem(DOC_DROP)}catch(e){}}}
+    const m=this.meta(),bk=this.sb.storage.from('photos'),now=Date.now();m.skip=m.skip||{};m.resend=m.resend||{};
+    const used=new Set();   // 還在用的照片，不管有沒有超過方案張數
+    for(const c of S.cars){if(c.photo)used.add(c.id+'/'+c.photo);for(const k in SYNC_TBL)(c[k]||[]).forEach(r=>(r.photos||[]).forEach(id=>used.add(c.id+'/'+id)))}
+    // 舊版的鍵只有檔案編號：改成路徑
+    for(const k of Object.keys(m.files))if(!k.includes('/')){delete m.files[k];for(const p of used)if(p.endsWith('/'+k)){m.files[p]=1;break}}
+    // 刪掉雲端用不到的檔案：已刪除的照片、已移除的車主手冊
+    let docs=[];try{docs=JSON.parse(localStorage.getItem(DOC_DROP)||'[]')}catch(e){}
+    const gone=[...new Set([...docs,...Object.keys(m.files).filter(p=>!used.has(p))])];let ok=true;
+    for(let i=0;i<gone.length;i+=100){
+      const part=gone.slice(i,i+100),{error}=await bk.remove(part);
+      if(error){ok=false;break}   // 下次同步再試
+      part.forEach(p=>{delete m.files[p];delete m.resend[p];delete m.skip[p.split('/')[1]]});
+    }
+    if(ok&&docs.length)try{localStorage.removeItem(DOC_DROP)}catch(e){}
     for(const c of S.cars){
       if(m.localOnly[c.id]||!m.base['vehicles:'+c.id])continue;
       const ids=[c.photo];
       const lim=this.photoLimit();for(const k in SYNC_TBL)(c[k]||[]).forEach(r=>ids.push(...(r.photos||[]).slice(0,lim)));
       for(const id of ids){
-        if(!id||m.files[id])continue;
-        let v=null;try{v=await DB.get(id)}catch(e){}
         const path=c.id+'/'+id;
+        if(!id||m.files[path]&&!m.resend[path])continue;
+        let v=null;try{v=await DB.get(id)}catch(e){}
         if(v&&v.blob){
           if(m.skip[id]&&now-m.skip[id]<864e5)continue;
           const {error}=await bk.upload(path,v.blob,{upsert:true,contentType:v.blob.type||v.type||'image/jpeg'});
-          if(!error){m.files[id]=1;delete m.skip[id]}
+          if(!error){m.files[path]=1;delete m.skip[id];delete m.resend[path]}
           else if(+error.status>=400&&+error.status<500)m.skip[id]=now;   // 被拒絕（不是網路問題）
         }else{
           const {data,error}=await bk.download(path);
-          if(!error&&data){await DB.put(id,{blob:data,name:'',type:data.type});m.files[id]=1;delete _purl[id]}
+          if(!error&&data){await DB.put(id,{blob:data,name:'',type:data.type});m.files[path]=1;delete m.resend[path];delete _purl[id]}
         }
       }
     }
