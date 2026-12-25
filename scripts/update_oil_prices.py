@@ -101,6 +101,14 @@ def latest(rows, brand, prod):
     return max(c, key=lambda r: r[3]) if c else None
 
 
+def missing_week(rows, now_dt):
+    """回傳沒有本週牌價的中油、台塑油品。本週＝台北時間這個星期一起算：
+    新牌價週日中午公布、下週一生效，所以週日手動執行時看的仍是這週，不會誤報。待確認的也算有抓到。"""
+    monday = (now_dt - timedelta(days=now_dt.weekday())).strftime('%Y-%m-%d')
+    return [b + p for b in ('中油', '台塑') for p in ORDER
+            if not any(r[0] == b and r[1] == p and r[3][:10] >= monday for r in rows)]
+
+
 def pending_path(path):
     return path[:-4] + '_pending.csv' if path.endswith('.csv') else path + '_pending'
 
@@ -203,6 +211,10 @@ def main(path, days=21):
         except Exception as e2:
             s['failed'].append(f'Club Gas Prices：{e2}')
 
+    missing = missing_week(rows + pend, now_dt)
+    if missing:
+        s['failed'].append('本週牌價缺少：' + '、'.join(missing))
+
     write_rows(path, rows)
     if pend:
         write_rows(ppath, pend)
@@ -222,6 +234,6 @@ if __name__ == '__main__':
     with open('last_run.json', 'w', encoding='utf-8') as f:
         json.dump(s, f, ensure_ascii=False, indent=1)
     failed = ' '.join(s['failed'])
-    # 中油／台塑兩個來源都失敗，或好市多兩個來源都失敗，才算這次更新失敗
-    if ('能源署' in failed and '中油API' in failed) or ('好市多官網' in failed and 'Club Gas Prices' in failed):
+    # 中油／台塑沒有本週牌價、兩個來源都失敗，或好市多兩個來源都失敗，才算這次更新失敗
+    if '本週牌價缺少' in failed or ('能源署' in failed and '中油API' in failed) or ('好市多官網' in failed and 'Club Gas Prices' in failed):
         sys.exit(1)
