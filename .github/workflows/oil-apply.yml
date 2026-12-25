@@ -25,8 +25,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: 套用或捨棄
+        shell: bash    # 開啟 pipefail：python 出錯時這一步就算失敗
+        env:
+          EVENT: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          ACTION: ${{ github.event.inputs.action }}
+          ISSUE_BODY: ${{ github.event.issue.body }}   # 只處理這張 issue 列出的價格
         run: |
-          if [ "${{ github.event.label.name }}" = "不套用" ] || [ "${{ github.event.inputs.action }}" = "捨棄" ]; then FLAG=--discard; else FLAG=; fi
+          if [ "$LABEL" = "不套用" ] || [ "$ACTION" = "捨棄" ]; then FLAG=--discard; else FLAG=; fi
           cd scripts && python3 apply_oil_pending.py ../data/oil_prices.csv $FLAG | tee ../result.txt
       - name: 儲存
         run: |
@@ -38,6 +44,7 @@ jobs:
         if: github.event_name == 'issues'
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
         run: |
-          gh issue comment ${{ github.event.issue.number }} --body "$(cat result.txt)"
-          gh issue close ${{ github.event.issue.number }}
+          gh issue comment "$ISSUE" --body-file result.txt
+          gh issue close "$ISSUE"

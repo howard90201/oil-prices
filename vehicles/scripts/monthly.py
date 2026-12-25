@@ -57,6 +57,8 @@ rows, cols = C.read_master()
 seen = C.read_seen()
 trims, nmaps = sitemap_trims()
 T_MAP = round(time.time() - T0)
+if not trims:   # 讓這次失敗、不寫任何檔案，排程隔天才會再跑
+    sys.exit('網站地圖一個車款頁都讀不到：' + '；'.join(log))
 new = [p for p in trims if p not in seen]
 def year_of(p):
     m = C.split_path(p); return int(m.group(3)) if m else 0
@@ -68,8 +70,8 @@ todo, later = new[:LIMIT], new[LIMIT:]
 # 2. 讀新車款頁並分類
 by_key = {}
 for r in rows:
-    by_key.setdefault((r['vehicle_type'], r['brand'], r['model_family'].upper(), r['trim'].upper()), []).append(r)
-models = {(r['vehicle_type'], r['brand'], r['model_family'].upper()) for r in rows}
+    by_key.setdefault((r['vehicle_type'], r['brand'], C.model_key(r['model_family']), r['trim'].upper()), []).append(r)
+names = C.model_names(rows)   # 主檔既有車型（比對不分大小寫、空格、連字號）
 brands = {(r['vehicle_type'], r['brand']) for r in rows}
 pending, failed, gone = [], [], []
 ERR = {}; ERR_SAMPLE = []
@@ -104,7 +106,8 @@ with ThreadPoolExecutor(3) as ex:
             seen.add(p)
             if not r:
                 pending.append(dict(action='略過', note='；'.join(issues), yahoo_url='https://autos.yahoo.com.tw' + p)); continue
-            k = (r['vehicle_type'], r['brand'], r['model_family'].upper(), r['trim'].upper())
+            C.rename_model(r, names)
+            k = (r['vehicle_type'], r['brand'], C.model_key(r['model_family']), r['trim'].upper())
             y = int(r['year_from'])
             same = by_key.get(k, [])
             if any(int(x['year_from']) <= y <= int(x['year_to']) for x in same):
@@ -114,7 +117,7 @@ with ThreadPoolExecutor(3) as ex:
                 action = '延長年份'; issues.insert(0, f"把 {prev['year_from']}–{prev['year_to']} 那筆延長到 {y}")
             elif same:
                 action = '新增'; issues.insert(0, '同車款新年份或規格不同')
-            elif (r['vehicle_type'], r['brand'], r['model_family'].upper()) in models:
+            elif (r['vehicle_type'], r['brand'], C.model_key(r['model_family'])) in names:
                 action = '新增'; issues.insert(0, '既有車型的新車款')
             elif (r['vehicle_type'], r['brand']) in brands:
                 action = '新增'; issues.insert(0, '新車型，名稱要確認')
@@ -164,6 +167,16 @@ except Exception as e:
 C.write_seen(seen)
 stamp = today.isoformat()
 cols_out = ['action', 'note'] + cols
+def merge_old(name, new, key):
+    """同一天重跑：保留舊清單的列（含改過的 action），只把沒有的新列接在後面。"""
+    p = os.path.join(PEND, name)
+    if not os.path.exists(p): return new
+    with open(p, encoding='utf-8-sig', newline='') as f:
+        old = list(csv.DictReader(f))
+    seen_keys = {key(x) for x in old}
+    return old + [x for x in new if key(x) not in seen_keys]
+pending = merge_old(f'{stamp}.csv', pending, lambda x: x['yahoo_url'])
+gov = merge_old(f'{stamp}_政府新審驗.csv', gov, lambda x: tuple(str(v) for v in x.values()))
 with open(os.path.join(PEND, f'{stamp}.csv'), 'w', encoding='utf-8-sig', newline='') as f:
     w = csv.DictWriter(f, fieldnames=cols_out, extrasaction='ignore'); w.writeheader(); w.writerows(pending)
 if gov:

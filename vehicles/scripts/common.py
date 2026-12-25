@@ -26,6 +26,27 @@ def read_seen():
 def write_seen(s):
     open(SEEN, 'w', encoding='utf-8').write('\n'.join(sorted(s)) + '\n')
 
+def model_key(name):
+    """車型名稱比對用：不分大小寫、空格、連字號。"""
+    return re.sub(r'[\s\-]+', '', name or '').upper()
+
+def model_names(rows):
+    """{(汽車|機車, 品牌, 比對用名稱): 統一寫法}。取筆數最多的寫法，一樣多就取最新年份在用的。"""
+    stat = {}
+    for r in rows:
+        k = (r['vehicle_type'], r['brand'], model_key(r['model_family']))
+        n, y = stat.setdefault(k, {}).get(r['model_family'], (0, 0))
+        stat[k][r['model_family']] = (n + 1, max(y, int(r['year_to'])))
+    return {k: max(v, key=v.get) for k, v in stat.items()}
+
+def rename_model(r, names):
+    """車型名稱歸到 names 裡的既有寫法，display_name 一起改。"""
+    old = r['model_family']
+    new = names.get((r['vehicle_type'], r['brand'], model_key(old)), old)
+    if new != old:
+        r['model_family'] = new
+        r['display_name'] = r['display_name'].replace(f"{r['brand_display']} {old}", f"{r['brand_display']} {new}", 1)
+
 def norm_path(u):
     return unquote(re.sub(r'^https?://[^/]+', '', u.strip())).replace('/spec', '').rstrip('/')
 

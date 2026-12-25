@@ -12,8 +12,11 @@
 
 單次漲跌 3 元以上的價格不寫進正式資料，先放到 oil_prices_pending.csv（同資料夾），
 App 和資料庫同步都不會讀到；確認後用 apply_oil_pending.py 搬進正式資料。
+判定不套用的價格記在 oil_prices_discarded.csv，之後同一天同一個價格不再提出。
+中油的價格以中油 API 為準：和已有的不同、且和上一筆差不到 3 元時，直接改用 API 的價格；
+差 3 元以上時，把已有的那筆移走，API 的價格放待確認（已有的就是 API 價時不動，只記下來）。
 """
-import csv, gzip, io, json, sys, uuid, urllib.request, xml.etree.ElementTree as ET
+import csv, gzip, io, json, os, sys, uuid, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 TZ = timezone(timedelta(hours=8))
@@ -113,6 +116,29 @@ def pending_path(path):
     return path[:-4] + '_pending.csv' if path.endswith('.csv') else path + '_pending'
 
 
+def discarded_path(path):
+    return path[:-4] + '_discarded.csv' if path.endswith('.csv') else path + '_discarded'
+
+
+def price_key(brand, prod, ts, price):
+    """判斷是不是同一筆價格：品牌、油品、日期、價格。"""
+    return brand, prod, ts[:10], round(float(price), 1)
+
+
+def price_diff(rows, brand, prod, price, ts):
+    """和正式資料裡這個時間以前的最新價格差多少；沒有前一筆回傳空字串。"""
+    prev = [r for r in rows if r[0] == brand and r[1] == prod and r[3] < ts]
+    return round(price - float(max(prev, key=lambda r: r[3])[2]), 1) if prev else ''
+
+
+def fix_next_diff(rows, row):
+    """row 新插入、改過或移走後，重算正式資料裡下一筆的差額。"""
+    later = [r for r in rows if r[0] == row[0] and r[1] == row[1] and r[3] > row[3]]
+    if later:
+        n = min(later, key=lambda r: r[3])
+        n[4] = price_diff(rows, n[0], n[1], float(n[2]), n[3])
+
+
 def read_rows(path):
     try:
         rows = [r for r in csv.reader(open(path, encoding='utf-8-sig'))][1:]
@@ -139,19 +165,61 @@ def put(rows, pend, row, summary, label):
         summary['added'].append(label)
 
 
-def merge(rows, candidates, source, summary, pend):
+def use_cpc(rows, pend, same_day, price, summary):
+    """中油 API 的價格和已有的不同：和上一筆正式價差不到 3 元就直接改用；差 3 元以上改放待確認，
+    App 先不用這天的價格。已有的就是中油 API 來的，差 3 元以上時不動它，只記下來核對。"""
+    old = same_day[0]
+    brand, prod, ts = old[0], old[1], old[3]
+    diff = price_diff(rows, brand, prod, price, ts)
+    what = f'{brand}{prod} {ts[:10]}'
+    jump = diff != '' and abs(diff) >= BIG_JUMP
+    if jump and any(r[5] == '中油API' for r in same_day):
+        summary['conflicts'].append(f'{what}：資料庫 {old[2]}，中油API {price}（和上一筆差 {diff:+}，資料沒有改，請核對）')
+        return
+    old_label = f'{brand}{prod} {ts} {old[2]}'
+    summary['added'] = [x for x in summary['added'] if x != old_label]
+    summary['pending'] = [x for x in summary['pending'] if not x.startswith(old_label + '（')]
+    was = '待確認' if old[6] == '待確認' else '原本'
+    for r in same_day:
+        if r[6] == '待確認':
+            pend.remove(r)
+        else:
+            rows.remove(r)
+            fix_next_diff(rows, r)
+    row = [brand, prod, price, ts, diff, '中油API', '待確認' if jump else '已確認']
+    put(rows, pend, row, {'added': [], 'pending': summary['pending']}, f'{brand}{prod} {ts} {price}')
+    if jump:
+        summary['conflicts'].append(f'{what}：{was} {old[2]}（{old[5]}）和中油API {price} 不同，'
+                                    f'且和上一筆差 {diff:+}，已把中油API 的價格改放待確認')
+    else:
+        fix_next_diff(rows, row)
+        summary['conflicts'].append(f'{what}：{was} {old[2]}（{old[5]}），已改用中油API 的 {price}')
+
+
+def merge(rows, candidates, source, summary, pend, discarded=frozenset()):
     """candidates: [(品牌, 油品, 價格, 生效時間)]。同品牌油品同一天已有紀錄（含待確認）就比對，不重複寫。"""
     for brand, prod, price, ts in sorted(candidates, key=lambda c: c[3]):
+        if price_key(brand, prod, ts, price) in discarded:
+            summary['notes'].append(f'略過判定不套用過的價格：{brand}{prod} {ts[:10]} {price}（{source}）')
+            continue
         same_day = [r for r in rows + pend if r[0] == brand and r[1] == prod and r[3][:10] == ts[:10]]
         if same_day:
             if all(abs(float(r[2]) - price) > 0.001 for r in same_day):
-                summary['conflicts'].append(f'{brand}{prod} {ts[:10]}：資料庫 {same_day[0][2]}，{source} {price}')
+                if source == '中油API':
+                    use_cpc(rows, pend, same_day, price, summary)
+                elif all(r[5] != '中油API' for r in same_day):
+                    summary['conflicts'].append(f'{brand}{prod} {ts[:10]}：資料庫 {same_day[0][2]}，{source} {price}')
+                else:
+                    summary['notes'].append(f'{brand}{prod} {ts[:10]}：{source} {price}，以中油API 的 {same_day[0][2]} 為準')
             continue
         prev = [r for r in rows if r[0] == brand and r[1] == prod and r[3] < ts]
         p = max(prev, key=lambda r: r[3]) if prev else None
         diff = round(price - float(p[2]), 1) if p else ''
         status = '待確認' if diff != '' and abs(diff) >= BIG_JUMP else '已確認'
-        put(rows, pend, [brand, prod, price, ts, diff, source, status], summary, f'{brand}{prod} {ts} {price}')
+        row = [brand, prod, price, ts, diff, source, status]
+        put(rows, pend, row, summary, f'{brand}{prod} {ts} {price}')
+        if status != '待確認':
+            fix_next_diff(rows, row)    # 補進較舊的週次時，下一筆的差額要跟著改
 
 
 def costco_rows(rows, prices, source, summary, now, pend):
@@ -172,6 +240,7 @@ def main(path, days=21):
     rows = read_rows(path)
     ppath = pending_path(path)
     pend = read_rows(ppath)
+    discarded = {price_key(r[0], r[1], r[3], r[2]) for r in read_rows(discarded_path(path))}
     n0 = len(rows)
     now_dt = datetime.now(TZ)
     now = now_dt.strftime('%Y-%m-%d %H:%M')
@@ -183,7 +252,7 @@ def main(path, days=21):
         js = json.loads(http(MOEAEA, body, hdr))
         if js.get('res') != '01':
             raise ValueError(f"res={js.get('res')}")
-        merge(rows, parse_moeaea(js), '能源署油價資訊', s, pend)
+        merge(rows, parse_moeaea(js), '能源署油價資訊', s, pend, discarded)
     except Exception as e:
         s['failed'].append(f'能源署：{e}')
 
@@ -191,7 +260,7 @@ def main(path, days=21):
         cpc = parse_cpc(http(CPC))
         if len(cpc) != 4:
             raise ValueError(f'只解析到 {len(cpc)} 種油品')
-        merge(rows, cpc, '中油API', s, pend)
+        merge(rows, cpc, '中油API', s, pend, discarded)
     except Exception as e:
         s['failed'].append(f'中油API：{e}')
 
@@ -218,6 +287,8 @@ def main(path, days=21):
     write_rows(path, rows)
     if pend:
         write_rows(ppath, pend)
+    elif os.path.exists(ppath):
+        os.remove(ppath)    # 待確認的都改用中油 API 的價格了
     s['pending_total'] = len(pend)
     s['total_rows'] = len(rows)
     s['new_rows'] = len(rows) - n0

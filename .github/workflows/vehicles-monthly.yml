@@ -2,8 +2,10 @@ name: 車型資料每月檢查
 
 on:
   schedule:
-    # 每月 1 日 03:17（台北時間）= 前一天 19:17 UTC。避開整點、也錯開油價更新。
+    # 台北時間 03:17 = 前一天 19:17 UTC。避開整點、也錯開油價更新。
+    # 月底到隔月 5 日每天觸發；每月 1–10 日（台北）第一次遇到時執行，延遲或失敗隔天會補。
     - cron: '17 19 28-31 * *'
+    - cron: '17 19 1-5 * *'
   workflow_dispatch:
     inputs:
       limit:
@@ -19,19 +21,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 80
     steps:
-      - name: 只在每月最後一天（台北隔天 1 日）執行
-        id: gate
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u -d tomorrow +%d)" = "01" ]; then echo "go=1" >> $GITHUB_OUTPUT; fi
       - uses: actions/checkout@v4
-        if: steps.gate.outputs.go == '1'
+      - name: 這個月還沒檢查過才執行
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          DAY=$(TZ=Asia/Taipei date +%-d)
+          MONTH=$(TZ=Asia/Taipei date +%Y-%m)
+          LAST=$(python3 -c "import json;print(json.load(open('vehicles/pending/latest.json'))['date'][:7])" 2>/dev/null || true)
+          if [ "$EVENT" = "workflow_dispatch" ] || { [ "$DAY" -le 10 ] && [ "$LAST" != "$MONTH" ]; }; then
+            echo "go=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "不用執行（台北今天 $DAY 日，上次檢查：${LAST:-沒有紀錄}）"
+          fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.go == '1'
         with:
           python-version: '3.12'
       - name: 檢查新車款
         if: steps.gate.outputs.go == '1'
-        run: python3 vehicles/scripts/monthly.py "${{ github.event.inputs.limit || '600' }}"
+        env:
+          LIMIT: ${{ github.event.inputs.limit || '600' }}
+        run: python3 vehicles/scripts/monthly.py "$LIMIT"
       - name: 儲存待確認清單
         if: steps.gate.outputs.go == '1'
         run: |

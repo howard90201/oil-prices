@@ -10,7 +10,7 @@ import common as C
 src = sys.argv[1]
 rows, cols = C.read_master()
 todo = list(csv.DictReader(open(src, encoding='utf-8-sig')))
-key = lambda r: (r['vehicle_type'], r['brand'], r['model_family'].upper(), r['trim'].upper())
+key = lambda r: (r['vehicle_type'], r['brand'], C.model_key(r['model_family']), r['trim'].upper())
 done = {'延長年份': 0, '新增': 0, '不套用': 0}
 for p in sorted(todo, key=lambda p: (key(p) if p.get('brand') else (), p.get('year_from', ''))):
     a = p.get('action', '')
@@ -18,13 +18,14 @@ for p in sorted(todo, key=lambda p: (key(p) if p.get('brand') else (), p.get('ye
         done['不套用'] += 1; continue
     y = int(p['year_from'])
     r = {c: p.get(c, '') for c in cols}
+    C.rename_model(r, C.model_names(rows))   # 車型名稱歸到主檔既有寫法
     prev = next((x for x in rows if key(x) == key(r) and int(x['year_to']) == y - 1 and all(x[c] == r[c] for c in C.SPEC_KEYS)), None)
     if prev:
         prev['year_to'] = str(y); prev['yahoo_url'] = r['yahoo_url']; done['延長年份'] += 1; continue
     if any(key(x) == key(r) and int(x['year_from']) <= y <= int(x['year_to']) for x in rows):
         done['不套用'] += 1; continue
     # 放在同品牌同車型的最後一筆後面，沒有就放在品牌最後
-    at = max((i for i, x in enumerate(rows) if x['vehicle_type'] == r['vehicle_type'] and x['brand'] == r['brand'] and x['model_family'].upper() == r['model_family'].upper()), default=None)
+    at = max((i for i, x in enumerate(rows) if x['vehicle_type'] == r['vehicle_type'] and x['brand'] == r['brand'] and C.model_key(x['model_family']) == C.model_key(r['model_family'])), default=None)
     if at is None:
         at = max((i for i, x in enumerate(rows) if x['vehicle_type'] == r['vehicle_type'] and x['brand'] == r['brand']), default=len(rows) - 1)
     rows.insert(at + 1, r); done['新增'] += 1
