@@ -3471,7 +3471,7 @@ function carSheet(id,focusPhoto){
       <div class="cell soon-row">${ic('gray','globe')}<div class="main"><span class="t">公開車況資訊</span><span class="s">賣車時分享保養紀錄網址</span></div><span class="pill-soon">正式版</span></div>
     </div><p class="foot">共享和公開網址需要會員帳號與雲端伺服器，會在正式版推出。</p></div>`:''}
     <p class="err" id="c-err"></p>
-    ${c&&S.cars.length>1?delGroup(c.id,'刪除車輛'):''}
+    ${c&&(S.cars.length>1||carSig(c)!==carSig(newCar()))?delGroup(c.id,'刪除車輛'):''}
   </form>`;
   open(head(c?'車輛設定':'新增車輛','cf')+body(),sc=>{
     const $=q=>sc.querySelector(q);
