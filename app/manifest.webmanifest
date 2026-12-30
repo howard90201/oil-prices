@@ -1,1 +1,30 @@
-{"name":"車帳本","short_name":"車帳本","start_url":"./","display":"standalone","background_color":"#f2f2f7","theme_color":"#007AFF","lang":"zh-Hant"}
+{
+ "id": "/oil-prices/app/",
+ "name": "車帳本",
+ "short_name": "車帳本",
+ "description": "加油、保養與用車花費紀錄",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f2f2f7",
+ "theme_color": "#f2f2f7",
+ "lang": "zh-Hant",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
