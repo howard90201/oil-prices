@@ -1894,6 +1894,7 @@
 /new-bikes/trim/honda-forza-2025-750-abs
 /new-bikes/trim/honda-forza-2026-350-abs
 /new-bikes/trim/honda-forza-2026-750-abs
+/new-bikes/trim/honda-forza-2027-750-abs
 /new-bikes/trim/honda-gold-wing-2014-f6b
 /new-bikes/trim/honda-goldwing(new)-2018-1800-abs
 /new-bikes/trim/honda-goldwing-2010-1800
@@ -1922,7 +1923,10 @@
 /new-bikes/trim/honda-goldwing-2025-tour-1800-dct-abs
 /new-bikes/trim/honda-goldwing-2026-1800-abs
 /new-bikes/trim/honda-goldwing-2026-tour-1800-airbag-dct-abs
+/new-bikes/trim/honda-goldwing-2027-1800-dct-abs
+/new-bikes/trim/honda-goldwing-2027-tour-1800-airbag-dct-abs
 /new-bikes/trim/honda-goldwing-f6c-2017-1800
+/new-bikes/trim/honda-hunter-cub-2027-c125-abs
 /new-bikes/trim/honda-integra-2016-750
 /new-bikes/trim/honda-integra-2017-750
 /new-bikes/trim/honda-monkey-2019-125-abs
@@ -1931,6 +1935,8 @@
 /new-bikes/trim/honda-monkey-2022-125-abs
 /new-bikes/trim/honda-monkey-2023-125-abs
 /new-bikes/trim/honda-monkey-2026-125-abs
+/new-bikes/trim/honda-monkey-2027-125-abs
+/new-bikes/trim/honda-monkey-2027-125-abs酷洛米聯名限量特仕版
 /new-bikes/trim/honda-msx-2017-125-abs
 /new-bikes/trim/honda-msx-2018-125-abs
 /new-bikes/trim/honda-msx-2019-125-abs
@@ -1939,6 +1945,7 @@
 /new-bikes/trim/honda-msx-2022-grom-125-abs
 /new-bikes/trim/honda-msx-2023-grom-125-abs
 /new-bikes/trim/honda-msx-2026-grom-125-abs
+/new-bikes/trim/honda-msx-2027-grom-125-abs
 /new-bikes/trim/honda-nc-2015-750d
 /new-bikes/trim/honda-nc-2015-750x
 /new-bikes/trim/honda-nc-2016-750s
@@ -1956,6 +1963,7 @@
 /new-bikes/trim/honda-nc-2024-750x-abs
 /new-bikes/trim/honda-nc-2025-750x-abs
 /new-bikes/trim/honda-nc-2026-750x-abs
+/new-bikes/trim/honda-nc-2027-750x-abs
 /new-bikes/trim/honda-nss-2015-300
 /new-bikes/trim/honda-nss-2016-300
 /new-bikes/trim/honda-nss-2017-300
@@ -1990,6 +1998,8 @@
 /new-bikes/trim/honda-rebel-2026-1100t-dct-abs
 /new-bikes/trim/honda-rebel-2026-500-abs
 /new-bikes/trim/honda-rebel-2026-500-s-abs
+/new-bikes/trim/honda-rebel-2027-1100-se-dct-abs
+/new-bikes/trim/honda-rebel-2027-1100t-dct-abs
 /new-bikes/trim/honda-silver-wing-2010-600
 /new-bikes/trim/honda-sliver-wing-2011-600
 /new-bikes/trim/honda-stx1300-2010-pan-european
@@ -1999,6 +2009,7 @@
 /new-bikes/trim/honda-super-cub-2022-c125-abs
 /new-bikes/trim/honda-super-cub-2023-c125-abs
 /new-bikes/trim/honda-super-cub-2026-c125-abs
+/new-bikes/trim/honda-super-cub-2027-c125-abs
 /new-bikes/trim/honda-vfr-2010-1200f
 /new-bikes/trim/honda-vfr-2011-1200f
 /new-bikes/trim/honda-vfr800-2017-f
@@ -2018,6 +2029,7 @@
 /new-bikes/trim/honda-x-adv-2024-750-abs
 /new-bikes/trim/honda-x-adv-2025-750-abs
 /new-bikes/trim/honda-x-adv-2026-750-abs
+/new-bikes/trim/honda-x-adv-2027-750-abs
 /new-bikes/trim/honda-xl-2023-750-transalp-abs
 /new-bikes/trim/honda-xl-2024-750-transalp-abs
 /new-bikes/trim/honda-xl-2025-750-transalp-abs
@@ -5176,6 +5188,9 @@
 /new-bikes/trim/yamaha-mt-2026-09-abs
 /new-bikes/trim/yamaha-mt-2026-09-y-amt-abs
 /new-bikes/trim/yamaha-mt-2026-15-abs
+/new-bikes/trim/yamaha-mt-2027-09-abs
+/new-bikes/trim/yamaha-mt-2027-09-sp-abs
+/new-bikes/trim/yamaha-mt-2027-09-y-amt-abs
 /new-bikes/trim/yamaha-new-cygnus-x-2010-125-fi
 /new-bikes/trim/yamaha-new-cygnus-x-2015-125-fi雙碟版
 /new-bikes/trim/yamaha-new-cygnus-x-2016-125-fi雙碟版
@@ -6847,6 +6862,8 @@
 /new-cars/trim/bentley-mulsanne-2019-6.75-v8
 /new-cars/trim/bentley-mulsanne-2019-6.75-v8-ewb
 /new-cars/trim/bentley-mulsanne-2019-speed
+/new-cars/trim/bentley-torcal-2028-s
+/new-cars/trim/bentley-torcal-2028-標準版
 /new-cars/trim/bmw-1-series-2008-120d
 /new-cars/trim/bmw-1-series-2008-120i
 /new-cars/trim/bmw-1-series-2008-130i
@@ -7849,6 +7866,9 @@
 /new-cars/trim/bmw-7-series-2026-735i-m-edition
 /new-cars/trim/bmw-7-series-2026-735i-pure-excellence
 /new-cars/trim/bmw-7-series-2026-740i-m-edition
+/new-cars/trim/bmw-7-series-2027-735i-luxury
+/new-cars/trim/bmw-7-series-2027-740-excellence
+/new-cars/trim/bmw-7-series-2027-740-luxury
 /new-cars/trim/bmw-8-series-2019-m850i-xdrive
 /new-cars/trim/bmw-8-series-2020-m8
 /new-cars/trim/bmw-8-series-2020-m850i-xdrive
@@ -7926,6 +7946,8 @@
 /new-cars/trim/bmw-i7-2025-m70-xdrive
 /new-cars/trim/bmw-i7-2026-edrive50-excellence
 /new-cars/trim/bmw-i7-2026-m70-xdrive
+/new-cars/trim/bmw-i7-2027-m70-xdrive
+/new-cars/trim/bmw-i7-2027-xdrive50-excellence
 /new-cars/trim/bmw-i8(new)-2018-coupe
 /new-cars/trim/bmw-i8(new)-2018-roadster
 /new-cars/trim/bmw-i8-2014-coupe
@@ -10489,6 +10511,8 @@
 /new-cars/trim/jaguar-i-pace-2024-ev400-r-dynamic-s黑魂進階版
 /new-cars/trim/jaguar-sovereign-2008-3-.-5
 /new-cars/trim/jaguar-sovereign-2009-4-.-2
+/new-cars/trim/jaguar-type-01-2028-ev1030
+/new-cars/trim/jaguar-type-01-2028-ev1030-design-vision
 /new-cars/trim/jaguar-x-type-2008-2-.-1
 /new-cars/trim/jaguar-x-type-2008-3-.-0-sport
 /new-cars/trim/jaguar-x-type-2009-3-.-0-awd
@@ -10953,6 +10977,7 @@
 /new-cars/trim/kia-stonic-2025-1.0t智慧油電gt-line
 /new-cars/trim/kia-stonic-2025-1.0t智慧油電時尚版
 /new-cars/trim/kia-stonic-2025-1.0t智慧油電驚豔版
+/new-cars/trim/kia-stonic-2026-1.0t-gt-line
 /new-cars/trim/kia-stonic-2026-1.0t-signature
 /new-cars/trim/ktm-sportcar-x-bow-gt-xr-2025-2.5
 /new-cars/trim/ktm-sportcar-x-bow-gt-xr-2026-2.5
@@ -11109,6 +11134,8 @@
 /new-cars/trim/land-rover-discovery-2025-d250-dynamic-se-35th-edition
 /new-cars/trim/land-rover-discovery-2026-d250-gemini-edition
 /new-cars/trim/land-rover-discovery-2026-d250-tempest-edition
+/new-cars/trim/land-rover-discovery-2027-d250-landmark-edition
+/new-cars/trim/land-rover-discovery-2027-d250-tempest-edition
 /new-cars/trim/land-rover-discovery-3-2008-2-.-7-tdv6
 /new-cars/trim/land-rover-discovery-3-2008-4-.-4-v8
 /new-cars/trim/land-rover-discovery-3-2009-2-.-7-tdv6
@@ -14447,6 +14474,10 @@
 /new-cars/trim/maserati-grecale-2026-modena-vetta
 /new-cars/trim/maserati-grecale-2026-nerissimo-edition
 /new-cars/trim/maserati-grecale-2026-vetta
+/new-cars/trim/maserati-grecale-2027-2.0
+/new-cars/trim/maserati-grecale-2027-modena
+/new-cars/trim/maserati-grecale-2027-modena-v6
+/new-cars/trim/maserati-grecale-2027-trofeo
 /new-cars/trim/maserati-gt2-stradale-2025-3.0
 /new-cars/trim/maserati-gt2-stradale-2026-3.0
 /new-cars/trim/maserati-levante-2017-350
@@ -15090,6 +15121,9 @@
 /new-cars/trim/mazda-mx-5-2026-2.0
 /new-cars/trim/mazda-mx-5-2026-2.0-rf
 /new-cars/trim/mazda-mx-5-2026-2.0-rs
+/new-cars/trim/mazda-mx-5-2027-2.0
+/new-cars/trim/mazda-mx-5-2027-2.0-rf
+/new-cars/trim/mazda-mx-5-2027-2.0-rs
 /new-cars/trim/mazda-tribute-2008-2-.-3-2wd精裝版
 /new-cars/trim/mazda-tribute-2008-2-.-3-4wd頂級型
 /new-cars/trim/mazda-tribute-2008-3-.-0-v6旗艦型
@@ -16222,6 +16256,7 @@
 /new-cars/trim/nissan-new-bluebird-2010-2-.-0-i
 /new-cars/trim/nissan-new-bluebird-2010-2-.-0-l
 /new-cars/trim/nissan-new-bluebird-2010-2-.-0-p
+/new-cars/trim/nissan-qashqai-2027-e-power
 /new-cars/trim/nissan-quest-2008-3-.-5
 /new-cars/trim/nissan-quest-2009-3-.-5
 /new-cars/trim/nissan-rogue-2009-旗艦型-sl
@@ -18284,6 +18319,8 @@
 /new-cars/trim/rolls-royce-spectre-2025-ev
 /new-cars/trim/rolls-royce-spectre-2026-ev
 /new-cars/trim/rolls-royce-spectre-2026-ev-black-badge
+/new-cars/trim/rolls-royce-spectre-2027-ev
+/new-cars/trim/rolls-royce-spectre-2027-ev-black-badge
 /new-cars/trim/rolls-royce-wraith-2014-6-.-6-v12
 /new-cars/trim/rolls-royce-wraith-2015-6-.-6-v12
 /new-cars/trim/rolls-royce-wraith-2016-6-.-6-v12
@@ -18992,12 +19029,15 @@
 /new-cars/trim/subaru-brz-2025-2.4-6at-sti-brembo
 /new-cars/trim/subaru-brz-2025-2.4-6mt
 /new-cars/trim/subaru-brz-2025-2.4-6mt-sti-brembo
+/new-cars/trim/subaru-brz-2027-2.4-6at-brembo
+/new-cars/trim/subaru-brz-2027-2.4-6mt-brembo
 /new-cars/trim/subaru-crosstrek-2023-2.0-i-s--eyesight
 /new-cars/trim/subaru-crosstrek-2024-2.0-i-s--eyesight
 /new-cars/trim/subaru-crosstrek-2024-2.0-i-s--eyesight-gt-edition
 /new-cars/trim/subaru-crosstrek-2024-2.0-i-s--eyesight-gt-edition-lite
 /new-cars/trim/subaru-crosstrek-2025-2.0-i-s--eyesight
 /new-cars/trim/subaru-crosstrek-2026-2.0-i-s--eyesight
+/new-cars/trim/subaru-e-outback-2027-awd
 /new-cars/trim/subaru-forester(new)-2018-2.0-i-l
 /new-cars/trim/subaru-forester(new)-2018-2.0-i-l-eyesight
 /new-cars/trim/subaru-forester(new)-2018-2.0-i-s
@@ -19077,6 +19117,8 @@
 /new-cars/trim/subaru-forester-2026-2.5-i-l-eyesight
 /new-cars/trim/subaru-forester-2026-2.5-i-s-eyesight
 /new-cars/trim/subaru-forester-2026-2.5-i-s-hybrid-eyesight
+/new-cars/trim/subaru-forester-2027-2.5-i-l-eyesight
+/new-cars/trim/subaru-forester-2027-2.5-i-s-eyesight
 /new-cars/trim/subaru-forester-new-2016-2-.-0-i-e
 /new-cars/trim/subaru-forester-new-2016-2-.-0-i-l
 /new-cars/trim/subaru-forester-new-2016-2-.-0-i-p
@@ -21475,6 +21517,12 @@
 /new-cars/trim/volkswagen-t-cross-2025-230-tsi-life
 /new-cars/trim/volkswagen-t-cross-2025-230-tsi-style-design
 /new-cars/trim/volkswagen-t-cross-2025-230-tsi-tech
+/new-cars/trim/volkswagen-t-cross-2026-230-tsi-life
+/new-cars/trim/volkswagen-t-cross-2026-230-tsi-style-design
+/new-cars/trim/volkswagen-t-cross-2026-230-tsi-tech
+/new-cars/trim/volkswagen-t-cross-2027-230-tsi-life
+/new-cars/trim/volkswagen-t-cross-2027-230-tsi-style-design
+/new-cars/trim/volkswagen-t-cross-2027-230-tsi-tech
 /new-cars/trim/volkswagen-t-roc(new)-2022-280-tsi-style-design
 /new-cars/trim/volkswagen-t-roc(new)-2022-330-tsi-r-line--performance
 /new-cars/trim/volkswagen-t-roc(new)-2022-r
@@ -22215,3 +22263,6 @@
 /new-cars/trim/volvo-xc90-2026-plus-b5-awd
 /new-cars/trim/volvo-xc90-2026-ultra-b5-awd
 /new-cars/trim/volvo-xc90-2026-ultra-t8-awd-plug-in-hybrid
+/new-cars/trim/volvo-xc90-2027-plus-b5-awd
+/new-cars/trim/volvo-xc90-2027-ultra-b5-awd
+/new-cars/trim/volvo-xc90-2027-ultra-t8-awd-plug-in-hybrid
